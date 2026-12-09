@@ -27,7 +27,7 @@ class YoutubeHttpContextFilterSpec extends Specification {
 
     def "onRequest applies OAuth token to PLAYER_URL and onContextClose cleans up OAUTH_CLIENT_ATTRIBUTE"() {
         given:
-        def oauthHandler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def oauthHandler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         oauthHandler.enabled = true
         oauthHandler.refreshToken = "RT_1"
         oauthHandler.accessToken = "AT_1"

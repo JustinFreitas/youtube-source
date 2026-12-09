@@ -29,7 +29,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "updateTokens applies access token, token type, refresh token and expiry from the response"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
 
         when:
         handler.updateTokens(JsonBrowser.parse(
@@ -43,7 +43,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "updateTokens keeps the previous refresh token when the response omits one"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         handler.refreshToken = "OLD_RT"
 
         when:
@@ -59,7 +59,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "shouldRefreshAccessToken is false when oauth is not enabled"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         handler.refreshToken = "RT1"
         handler.accessToken = null
 
@@ -69,7 +69,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "shouldRefreshAccessToken is true when enabled with no access token yet"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         handler.enabled = true
         handler.refreshToken = "RT1"
         handler.accessToken = null
@@ -80,7 +80,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "shouldRefreshAccessToken is false when the access token has not yet expired"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         handler.enabled = true
         handler.refreshToken = "RT1"
         handler.accessToken = "AT1"
@@ -92,7 +92,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "shouldRefreshAccessToken is true once the access token has expired"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         handler.enabled = true
         handler.refreshToken = "RT1"
         handler.accessToken = "AT1"
@@ -104,7 +104,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "shouldRefreshAccessToken is false without a refresh token"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         handler.enabled = true
         handler.refreshToken = null
         handler.accessToken = null
@@ -117,7 +117,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "refreshAccessToken throws without a refresh token"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
 
         when:
         handler.refreshAccessToken(true)
@@ -129,7 +129,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
     def "refreshAccessToken is a no-op when not forced and not yet due"() {
         given:
         def manager = Mock(HttpInterfaceManager)
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         handler.enabled = true
         handler.refreshToken = "RT1"
         handler.accessToken = "AT1"
@@ -150,7 +150,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
         def manager = Mock(HttpInterfaceManager) {
             getInterface() >> httpInterface
         }
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         handler.refreshToken = "RT1"
 
         when:
@@ -171,7 +171,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
         def manager = Mock(HttpInterfaceManager) {
             getInterface() >> httpInterface
         }
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         handler.refreshToken = "RT1"
 
         when:
@@ -187,7 +187,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "applyToken does nothing when oauth is disabled"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         def request = Mock(ClassicHttpRequest)
 
         when:
@@ -199,7 +199,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "applyToken sets the Authorization header when the access token is already valid"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         handler.enabled = true
         handler.refreshToken = "RT1"
         handler.accessToken = "AT1"
@@ -222,7 +222,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
         def manager = Mock(HttpInterfaceManager) {
             getInterface() >> httpInterface
         }
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         handler.enabled = true
         handler.refreshToken = "RT1"
         handler.accessToken = null
@@ -246,7 +246,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
         def manager = Mock(HttpInterfaceManager) {
             getInterface() >> httpInterface
         }
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         handler.enabled = true
         handler.refreshToken = "RT1"
         handler.accessToken = null
@@ -264,7 +264,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
 
     def "applyToken(request, token) always sets a Bearer header regardless of internal state"() {
         given:
-        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def handler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
         def request = Mock(ClassicHttpRequest)
 
         when:
@@ -279,7 +279,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
     def "setRefreshToken with a blank token and skipInitialization does not touch the network"() {
         given:
         def manager = Mock(HttpInterfaceManager)
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
 
         when:
         handler.setRefreshToken(null, true)
@@ -298,7 +298,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
         def manager = Mock(HttpInterfaceManager) {
             getInterface() >> httpInterface
         }
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         def request = Mock(ClassicHttpRequest)
 
         when:
@@ -328,7 +328,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
         httpInterface.execute(_ as HttpPost) >> {
             return tokenResponse('{"error":"authorization_pending"}')
         }
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         def interruptedFlagRestored = new java.util.concurrent.atomic.AtomicBoolean(false)
 
         when:
@@ -360,7 +360,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
             }
             return tokenResponse('{"token_type":"Bearer","access_token":"AT_POLL","refresh_token":"RT_POLL","expires_in":3600}')
         }
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
 
         when:
         long start = System.currentTimeMillis()
@@ -383,7 +383,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
             getInterface() >> httpInterface
         }
         def attempts = new java.util.concurrent.atomic.AtomicInteger(0)
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         def t = new Thread({
             handler.pollForToken("DEV_CODE", 10L)
         })
@@ -423,7 +423,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
             pollEntered.countDown()
             return tokenResponse('{"error":"authorization_pending"}')
         }
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
 
         when:
         handler.setRefreshToken(null, false)
@@ -468,7 +468,7 @@ class YoutubeOauth2HandlerSpec extends Specification {
         httpInterface.execute(_ as HttpPost) >> tokenResponse(
             '{"token_type":"Bearer","access_token":"SUPER_SECRET_ACCESS_TOKEN_999","refresh_token":"SUPER_SECRET_REFRESH_TOKEN_888","expires_in":3600}'
         )
-        def handler = new YoutubeOauth2Handler(manager)
+        def handler = new YoutubeOauth2Handler(manager, OauthClient.TV)
         def request = Mock(ClassicHttpRequest)
 
         when:

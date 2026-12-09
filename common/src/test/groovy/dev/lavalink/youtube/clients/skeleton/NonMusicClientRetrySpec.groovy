@@ -3,7 +3,7 @@ package dev.lavalink.youtube.clients.skeleton
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface
 import dev.lavalink.youtube.YoutubeAudioSourceManager
 import dev.lavalink.youtube.cipher.CipherManager
-import dev.lavalink.youtube.clients.AndroidVr
+import dev.lavalink.youtube.clients.Android
 import org.apache.hc.client5.http.classic.methods.HttpPost
 import org.apache.hc.client5.http.protocol.HttpClientContext
 import org.apache.hc.core5.http.ClassicHttpResponse
@@ -28,7 +28,7 @@ class NonMusicClientRetrySpec extends Specification {
     def "loadTrackInfoFromInnertube retries NON_EMBEDDABLE without embed fields and re-reads videoDetails"() {
         given:
         def videoId = "dQw4w9WgXcQ"
-        def client = new AndroidVr()
+        def client = new Android()
         def source = new YoutubeAudioSourceManager(client)
         source.setCipherManager(Mock(CipherManager))
 
@@ -60,8 +60,8 @@ class NonMusicClientRetrySpec extends Specification {
         payloads[0].contains('"thirdParty":{"embedUrl":"https://google.com"}')
         !payloads[1].contains('"clientScreen"')
         !payloads[1].contains('"thirdParty"')
-        !AndroidVr.BASE_CONFIG.getRoot().context.containsKey("thirdParty")
-        !AndroidVr.BASE_CONFIG.getRoot().context.client.containsKey("clientScreen")
+        !Android.BASE_CONFIG.getRoot().context.containsKey("thirdParty")
+        !Android.BASE_CONFIG.getRoot().context.client.containsKey("clientScreen")
 
         and: "videoDetails from the retry response is recognized without throwing Missing videoDetails block"
         result.get("videoDetails").get("videoId").text() == videoId

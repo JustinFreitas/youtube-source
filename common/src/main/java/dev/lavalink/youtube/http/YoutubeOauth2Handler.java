@@ -26,18 +26,14 @@ public class YoutubeOauth2Handler {
     private static final Logger log = LoggerFactory.getLogger(YoutubeOauth2Handler.class);
     private static final AtomicInteger fetchErrorLogCount = new AtomicInteger(0);
 
-    // no, i haven't leaked anything of mine
-    // this (i presume) can be found within youtube's page source
-    // ¯\_(ツ)_/¯
-    private static final String CLIENT_ID = "861556708454-d6dlm3lh05idd8npek18k6be8ba3oc68.apps.googleusercontent.com";
-    private static final String CLIENT_SECRET = "SboVhoG9s0rNafixCSGGKXAT";
-    private static final String SCOPES = "http://gdata.youtube.com https://www.googleapis.com/auth/youtube";
     static final String OAUTH_FETCH_CONTEXT_ATTRIBUTE = "yt-oauth";
     public static final String OAUTH_INJECT_CONTEXT_ATTRIBUTE = "yt-oauth-token";
+    public static final String VR_OAUTH_INJECT_CONTEXT_ATTRIBUTE = "yt-oauth-vr-token";
     private static final long DEFAULT_POLL_INTERVAL_MS = 5000L;
     private static final long SLOW_DOWN_INCREMENT_MS = 5000L;
 
     private final HttpInterfaceManager httpInterfaceManager;
+    private final OauthClient oauthClient;
 
     private volatile boolean enabled;
     private volatile Thread pollThread;
@@ -47,8 +43,9 @@ public class YoutubeOauth2Handler {
     private volatile String accessToken;
     private volatile long tokenExpires;
 
-    public YoutubeOauth2Handler(HttpInterfaceManager httpInterfaceManager) {
+    public YoutubeOauth2Handler(HttpInterfaceManager httpInterfaceManager, OauthClient oauthClient) {
         this.httpInterfaceManager = httpInterfaceManager;
+        this.oauthClient = oauthClient;
     }
 
     public void setRefreshToken(@Nullable String refreshToken, boolean skipInitialization) {
@@ -123,7 +120,7 @@ public class YoutubeOauth2Handler {
 
         log.info("==================================================");
         log.info("!!! DO NOT AUTHORISE WITH YOUR MAIN ACCOUNT, USE A BURNER !!!");
-        log.info("OAUTH INTEGRATION: To give youtube-source access to your account, go to {} and enter code {}", verificationUrl, userCode);
+        log.info("OAUTH INTEGRATION ({}): To give youtube-source access to your account, go to {} and enter code {}", oauthClient, verificationUrl, userCode);
         log.info("!!! DO NOT AUTHORISE WITH YOUR MAIN ACCOUNT, USE A BURNER !!!");
         log.info("==================================================");
 
@@ -142,10 +139,10 @@ public class YoutubeOauth2Handler {
         // @formatter:off
         String requestJson = JsonWriter.string()
             .object()
-                .value("client_id", CLIENT_ID)
-                .value("scope", SCOPES)
+                .value("client_id", oauthClient.getClientId())
+                .value("scope", oauthClient.getScopes())
                 .value("device_id", UUID.randomUUID().toString().replace("-", ""))
-                .value("device_model", "ytlr::")
+                .value("device_model", oauthClient.getDeviceModel())
             .end()
             .done();
         // @formatter:on
@@ -185,8 +182,8 @@ public class YoutubeOauth2Handler {
         // @formatter:off
         String requestJson = JsonWriter.string()
             .object()
-                .value("client_id", CLIENT_ID)
-                .value("client_secret", CLIENT_SECRET)
+                .value("client_id", oauthClient.getClientId())
+                .value("client_secret", oauthClient.getClientSecret())
                 .value("code", deviceCode)
                 .value("grant_type", "http://oauth.net/grant_type/device/1.0")
             .end()
@@ -232,10 +229,10 @@ public class YoutubeOauth2Handler {
                                     Thread.sleep(currentInterval);
                                     continue;
                                 case "expired_token":
-                                    log.error("OAUTH INTEGRATION: The device token has expired. OAuth integration has been canceled.");
+                                    log.error("OAUTH INTEGRATION ({}): The device token has expired. OAuth integration has been canceled.", oauthClient);
                                     break;
                                 case "access_denied":
-                                    log.error("OAUTH INTEGRATION: Account linking was denied. OAuth integration has been canceled.");
+                                    log.error("OAUTH INTEGRATION ({}): Account linking was denied. OAuth integration has been canceled.", oauthClient);
                                     break;
                                 default:
                                     log.error("Unhandled OAuth2 error: {}", error);
@@ -246,7 +243,7 @@ public class YoutubeOauth2Handler {
                         }
 
                         updateTokens(response);
-                        log.info("OAUTH INTEGRATION: Token retrieved successfully. Retrieve your refresh token via getOauth2RefreshToken() to reuse it. ([redacted])");
+                        log.info("OAUTH INTEGRATION ({}): Token retrieved successfully. Retrieve your refresh token via getOauth2RefreshToken() to reuse it. ([redacted])", oauthClient);
                         enabled = true;
                         return;
                     } catch (InterruptedException e) {
@@ -318,8 +315,8 @@ public class YoutubeOauth2Handler {
         // @formatter:off
         String requestJson = JsonWriter.string()
             .object()
-                .value("client_id", CLIENT_ID)
-                .value("client_secret", CLIENT_SECRET)
+                .value("client_id", oauthClient.getClientId())
+                .value("client_secret", oauthClient.getClientSecret())
                 .value("refresh_token", refreshToken)
                 .value("grant_type", "refresh_token")
             .end()
