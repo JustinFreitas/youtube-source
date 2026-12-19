@@ -38,6 +38,10 @@ jobs:
         id: run-script
         run: python .github/scripts/check_and_update.py
 
+      - name: Verify Build & Tests After Dependency Update
+        if: steps.run-script.outputs.updated == 'true'
+        run: ./gradlew test --no-daemon
+
       - name: Commit and Push Version Catalog changes (if any)
         if: steps.run-script.outputs.updated == 'true'
         run: |
