@@ -70,7 +70,7 @@ public abstract class ThumbnailStreamingNonMusicClient extends ThumbnailNonMusic
             log.warn("Loading formats either failed to load or were skipped due to missing fields, json: {}", streamingData.format());
         }
 
-        return new TrackFormats(formats, playerScript.url);
+        return new TrackFormats(formats, playerScript.url, TrackFormats.extractLoudnessDb(json));
     }
 
     protected boolean extractFormat(@NotNull JsonBrowser formatJson,

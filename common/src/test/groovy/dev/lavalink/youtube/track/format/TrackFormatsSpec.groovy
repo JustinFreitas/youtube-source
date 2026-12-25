@@ -111,4 +111,39 @@ class TrackFormatsSpec extends Specification {
         then:
         thrown(RuntimeException)
     }
+
+    def "2-arg constructor defaults loudnessDb to null"() {
+        given:
+        def formats = new TrackFormats([format("audio/webm; codecs=opus")], "https://example.com/player.js")
+
+        expect:
+        formats.getLoudnessDb() == null
+    }
+
+    def "extractLoudnessDb prefers loudnessDb over perceptualLoudnessDb"() {
+        given:
+        def json = com.sedmelluq.discord.lavaplayer.tools.JsonBrowser.parse('''
+            {"playerConfig":{"audioConfig":{"loudnessDb":2.5,"perceptualLoudnessDb":-16.0}}}
+        ''')
+
+        expect:
+        TrackFormats.extractLoudnessDb(json) == 2.5f
+    }
+
+    def "extractLoudnessDb falls back to perceptualLoudnessDb + 14.0"() {
+        given:
+        def json = com.sedmelluq.discord.lavaplayer.tools.JsonBrowser.parse('''
+            {"playerConfig":{"audioConfig":{"perceptualLoudnessDb":-19.5}}}
+        ''')
+
+        expect:
+        TrackFormats.extractLoudnessDb(json) == -5.5f
+    }
+
+    def "extractLoudnessDb returns null for missing, invalid, or non-finite values"() {
+        expect:
+        TrackFormats.extractLoudnessDb(com.sedmelluq.discord.lavaplayer.tools.JsonBrowser.parse('{}')) == null
+        TrackFormats.extractLoudnessDb(com.sedmelluq.discord.lavaplayer.tools.JsonBrowser.parse('{"playerConfig":{"audioConfig":{"loudnessDb":"bad"}}}')) == null
+        TrackFormats.extractLoudnessDb(com.sedmelluq.discord.lavaplayer.tools.JsonBrowser.parse('{"playerConfig":{"audioConfig":{"loudnessDb":"NaN"}}}')) == null
+    }
 }

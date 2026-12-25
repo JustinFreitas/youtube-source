@@ -1,5 +1,6 @@
 package dev.lavalink.youtube.track;
 
+import com.sedmelluq.discord.lavaplayer.container.common.ReplayGainTools;
 import com.sedmelluq.discord.lavaplayer.container.matroska.MatroskaAudioTrack;
 import com.sedmelluq.discord.lavaplayer.container.mpeg.MpegAudioTrack;
 import com.sedmelluq.discord.lavaplayer.source.AudioSourceManager;
@@ -28,7 +29,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static com.sedmelluq.discord.lavaplayer.container.Formats.MIME_AUDIO_WEBM;
@@ -167,10 +170,12 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
         stream.seek(streamPosition);
       }
 
+      Map<String, String> defaultTags = buildReplayGainTags(augmentedFormat.loudnessDb, augmentedFormat.format.isDrc());
+
       if (augmentedFormat.format.getType().getMimeType().endsWith("/webm")) {
-        processDelegate(new MatroskaAudioTrack(trackInfo, stream), localExecutor);
+        processDelegate(new MatroskaAudioTrack(trackInfo, stream, defaultTags), localExecutor);
       } else {
-        processDelegate(new MpegAudioTrack(trackInfo, stream), localExecutor);
+        processDelegate(new MpegAudioTrack(trackInfo, stream, defaultTags), localExecutor);
       }
     } catch (RuntimeException e) {
       if ("Not success status code: 403".equals(e.getMessage()) && augmentedFormat.isExpired() && stream != null) {
@@ -218,7 +223,26 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
       resolvedUrl = client.transformPlaybackUri(format.getUrl(), resolvedUrl);
     }
 
-    return new FormatWithUrl(format, resolvedUrl);
+    return new FormatWithUrl(format, resolvedUrl, formats.getLoudnessDb());
+  }
+
+  @NotNull
+  static Map<String, String> buildReplayGainTags(@Nullable Float loudnessDb, boolean isDrc) {
+    if (loudnessDb == null || isDrc || !Float.isFinite(loudnessDb)) {
+      return Collections.emptyMap();
+    }
+
+    // YouTube loudnessDb is relative to -14.0 LUFS; ReplayGain 2.0 targets -18.0 LUFS.
+    // Clamp without a peak tag to prevent severe clipping on quiet videos or extreme attenuation.
+    float gainDb = Math.max(-24.0f, Math.min(6.0f, -(loudnessDb + 4.0f)));
+    if (gainDb == 0.0f) {
+      gainDb = 0.0f;
+    }
+
+    return Collections.singletonMap(
+        ReplayGainTools.TRACK_GAIN_TAG,
+        String.format(Locale.ROOT, "%.2f dB", gainDb)
+    );
   }
 
   @Override
@@ -239,11 +263,20 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
   private static class FormatWithUrl {
     private final StreamFormat format;
     private final URI signedUrl;
+    @Nullable
+    private final Float loudnessDb;
 
     private FormatWithUrl(@NotNull StreamFormat format,
                           @NotNull URI signedUrl) {
+      this(format, signedUrl, null);
+    }
+
+    private FormatWithUrl(@NotNull StreamFormat format,
+                          @NotNull URI signedUrl,
+                          @Nullable Float loudnessDb) {
       this.format = format;
       this.signedUrl = signedUrl;
+      this.loudnessDb = loudnessDb;
     }
 
     public boolean isExpired() {
@@ -280,7 +313,7 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
 
       try {
         URI uri = new URI(newUrl);
-        return new FormatWithUrl(format, uri);
+        return new FormatWithUrl(format, uri, loudnessDb);
       } catch (URISyntaxException e) {
         return null;
       }

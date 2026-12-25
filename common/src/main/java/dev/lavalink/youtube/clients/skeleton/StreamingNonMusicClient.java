@@ -69,7 +69,7 @@ public abstract class StreamingNonMusicClient extends NonMusicClient {
             log.warn("Loading formats either failed to load or were skipped due to missing fields, json: {}", streamingData.format());
         }
 
-        return new TrackFormats(formats, playerScript.url);
+        return new TrackFormats(formats, playerScript.url, TrackFormats.extractLoudnessDb(json));
     }
 
     protected boolean extractFormat(JsonBrowser formatJson,
