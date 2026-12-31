@@ -41,8 +41,8 @@ dependencyResolutionManagement {
 
             library("groovy", "org.apache.groovy", "groovy").version("5.1.5")
             library("spock-core", "org.spockframework", "spock-core").version("2.4-groovy-5.0")
-            library("byte-buddy", "net.bytebuddy", "byte-buddy").version("1.18.17")
-            library("byte-buddy-agent", "net.bytebuddy", "byte-buddy-agent").version("1.18.17")
+            library("byte-buddy", "net.bytebuddy", "byte-buddy").version("1.18.18")
+            library("byte-buddy-agent", "net.bytebuddy", "byte-buddy-agent").version("1.18.18")
             library("objenesis", "org.objenesis", "objenesis").version("3.6")
 
             version("log4j", "2.26.1")
