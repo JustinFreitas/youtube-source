@@ -1,6 +1,7 @@
 package dev.lavalink.youtube
 
 import com.sedmelluq.discord.lavaplayer.tools.FriendlyException
+import dev.lavalink.youtube.utils.UrlTools
 import spock.lang.Specification
 import spock.lang.Unroll
 

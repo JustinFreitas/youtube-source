@@ -93,11 +93,17 @@ public class YoutubeMpegStreamAudioTrack extends MpegAudioTrack {
     private void updateGlobalSequence() {
         URI urlToFetch = state.initialUrl;
 
-        if (trackInfo.isStream && !state.initialUrl.toString().contains("rn=")) {
-            try {
-                urlToFetch = new URIBuilder(state.initialUrl).setParameter("rn", "0").build();
-            } catch (URISyntaxException e) {
-                return;
+        if (trackInfo.isStream) {
+            // Live broadcast URLs (noclen=1, live=1) reject HTTP range requests with 400.
+            // YoutubePersistentHttpStream adds &range=0-N whenever the URL lacks "rn=".
+            // Adding rn=0 here causes getConnectUrl() to return the URL as-is, bypassing
+            // the range logic so we can fetch the current live segment without a 400.
+            if (!urlToFetch.toString().contains("rn=")) {
+                try {
+                    urlToFetch = new URIBuilder(state.initialUrl).setParameter("rn", "0").build();
+                } catch (URISyntaxException e) {
+                    return;
+                }
             }
         }
 

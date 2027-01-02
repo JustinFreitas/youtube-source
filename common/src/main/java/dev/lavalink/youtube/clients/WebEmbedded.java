@@ -5,14 +5,15 @@ import com.sedmelluq.discord.lavaplayer.tools.FriendlyException.Severity;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface;
 import com.sedmelluq.discord.lavaplayer.track.AudioItem;
 import dev.lavalink.youtube.YoutubeAudioSourceManager;
+import org.apache.hc.core5.net.URIBuilder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import java.net.URISyntaxException;
-import java.util.Map;
-import org.apache.hc.core5.net.URIBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Map;
 
 public class WebEmbedded extends Web {
     private static final Logger log = LoggerFactory.getLogger(WebEmbedded.class);
@@ -46,7 +47,7 @@ public class WebEmbedded extends Web {
 
     @Override
     @Nullable
-    protected String getPoToken() {
+    public String getPoToken() {
         return WebEmbedded.poToken;
     }
 

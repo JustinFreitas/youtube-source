@@ -6,10 +6,11 @@ import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface;
 import com.sedmelluq.discord.lavaplayer.track.AudioItem;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrackInfo;
-import dev.lavalink.youtube.CannotBeLoaded;
 import dev.lavalink.youtube.YoutubeAudioSourceManager;
 import dev.lavalink.youtube.clients.ClientOptions;
-import dev.lavalink.youtube.http.OauthClient;
+import dev.lavalink.youtube.exceptions.CannotBeLoaded;
+import dev.lavalink.youtube.oauth.OauthClient;
+import dev.lavalink.youtube.sabr.SabrClientInfo;
 import dev.lavalink.youtube.track.format.TrackFormats;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -26,9 +27,6 @@ import static com.sedmelluq.discord.lavaplayer.tools.FriendlyException.Severity.
  * The interface for a Client.
  */
 public interface Client {
-    String OAUTH_CLIENT_ATTRIBUTE = "yt-oauth-enabled-client";
-    String OAUTH_CLIENT_TYPE_ATTRIBUTE = "yt-oauth-client-type";
-
     String WATCH_URL = "https://www.youtube.com/watch?v=";
     String API_BASE_URL = "https://youtubei.googleapis.com/youtubei/v1";
     String PLAYER_URL = API_BASE_URL + "/player?prettyPrint=false";
@@ -216,21 +214,34 @@ public interface Client {
     }
 
     /**
-     * @return True, if this client supports account linking via OAuth (i.e. TV)
+     * @return The OAuth client this client authenticates with (i.e. TV), or {@code null} if unsupported.
      */
-    default boolean supportsOAuth() {
-        return false;
-    }
-
-    /**
-     * @return The OAuth client this client authenticates with, if {@link #supportsOAuth()} (i.e. TV)
-     */
+    @Nullable
     default OauthClient getOauthClient() {
-        return OauthClient.TV;
+        return null;
     }
 
     default boolean requirePlayerScript() {
         return true;
+    }
+
+    /**
+     * Returns the client identity used within SABR streaming requests, or {@code null} if this
+     * client does not support SABR playback.
+     * @param httpInterface The interface to use for any requests needed to build the info.
+     * @return The SABR client info, or {@code null}.
+     */
+    @Nullable
+    default SabrClientInfo getSabrClientInfo(@NotNull HttpInterface httpInterface) {
+        return null;
+    }
+
+    /**
+     * @return The poToken to include within SABR streaming requests, or {@code null}.
+     */
+    @Nullable
+    default String getPoToken() {
+        return null;
     }
 
     void setPlaylistPageCount(int count);

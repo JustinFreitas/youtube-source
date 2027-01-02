@@ -1,8 +1,8 @@
 package dev.lavalink.youtube.clients;
 
+import com.sedmelluq.discord.lavaplayer.tools.DataFormatTools;
 import com.sedmelluq.discord.lavaplayer.tools.ExceptionTools;
 import com.sedmelluq.discord.lavaplayer.tools.JsonBrowser;
-import com.sedmelluq.discord.lavaplayer.tools.DataFormatTools;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpClientTools;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
@@ -19,8 +19,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -66,11 +66,6 @@ public class Web extends StreamingNonMusicClient {
             sid.put("poToken", poToken);
             BASE_CONFIG.withVisitorData(visitorData);
         }
-    }
-
-    @Nullable
-    protected String getPoToken() {
-        return Web.poToken;
     }
 
     protected void fetchClientConfig(@NotNull HttpInterface httpInterface) {
@@ -258,6 +253,12 @@ public class Web extends StreamingNonMusicClient {
     @NotNull
     public String getPlayerParams() {
         return WEB_PLAYER_PARAMS;
+    }
+
+    @Override
+    @Nullable
+    public String getPoToken() {
+        return poToken;
     }
 
     @Override

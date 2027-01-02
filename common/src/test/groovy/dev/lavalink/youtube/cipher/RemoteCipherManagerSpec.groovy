@@ -91,7 +91,7 @@ class RemoteCipherManagerSpec extends Specification {
         resolved.toString() == "https://resolved.example.com/stream"
     }
 
-    def "resolveFormatUrl omits signature fields when they are absent"() {
+    def "resolveFormatUrl omits optional signature fields and defaults signature_key when absent"() {
         given:
         def manager = new RemoteCipherManager("https://cipher.example.com")
         def format = streamFormat()
@@ -104,7 +104,7 @@ class RemoteCipherManagerSpec extends Specification {
             def body = req.getEntity().getContent().getText(StandardCharsets.UTF_8.name())
             assert !body.contains("encrypted_signature")
             assert !body.contains("n_param")
-            assert !body.contains("signature_key")
+            assert body.contains('"signature_key":"signature"')
             return responseWithBody(200, '{"resolved_url":"https://resolved.example.com/stream"}')
         }
     }

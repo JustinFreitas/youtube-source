@@ -2,6 +2,10 @@ package dev.lavalink.youtube.http
 
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterfaceManager
 import dev.lavalink.youtube.clients.skeleton.Client
+import dev.lavalink.youtube.oauth.OauthClient
+import dev.lavalink.youtube.oauth.OauthConstants
+import dev.lavalink.youtube.oauth.OauthToken
+import dev.lavalink.youtube.oauth.YoutubeOauth2Handler
 import org.apache.hc.client5.http.classic.methods.HttpGet
 import org.apache.hc.client5.http.classic.methods.HttpPost
 import org.apache.hc.client5.http.protocol.HttpClientContext
@@ -11,7 +15,9 @@ class YoutubeHttpContextFilterSpec extends Specification {
 
     def "onRequest preserves CONSENT cookie from BaseYoutubeHttpContextFilter without duplicating on retry"() {
         given:
-        def filter = new YoutubeHttpContextFilter()
+        def oauthHandler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def tokenTracker = new YoutubeAccessTokenTracker(Mock(HttpInterfaceManager))
+        def filter = new YoutubeHttpContextFilter(tokenTracker, oauthHandler)
         def context = HttpClientContext.create()
         def request = new HttpGet("https://www.youtube.com/embed/dQw4w9WgXcQ")
 
@@ -25,20 +31,17 @@ class YoutubeHttpContextFilterSpec extends Specification {
         cookies[0].value.contains("CONSENT=YES+")
     }
 
-    def "onRequest applies OAuth token to PLAYER_URL and onContextClose cleans up OAUTH_CLIENT_ATTRIBUTE"() {
+    def "onRequest applies OAuth token to PLAYER_URL and onContextClose cleans up OAUTH_CLIENT_TYPE_CONTEXT_ATTRIBUTE"() {
         given:
-        def oauthHandler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager), OauthClient.TV)
-        oauthHandler.enabled = true
-        oauthHandler.refreshToken = "RT_1"
-        oauthHandler.accessToken = "AT_1"
-        oauthHandler.tokenType = "Bearer"
-        oauthHandler.tokenExpires = System.currentTimeMillis() + 60000L
+        def oauthHandler = new YoutubeOauth2Handler(Mock(HttpInterfaceManager))
+        def token = new OauthToken(OauthClient.TV, "RT_1")
+        token.setAccessToken("AT_1", "Bearer", System.currentTimeMillis() + 60000L)
+        oauthHandler.clientTokens.computeIfAbsent(OauthClient.TV, { new ArrayList<>() }).add(token)
 
-        def filter = new YoutubeHttpContextFilter()
-        filter.setOauth2Handler(oauthHandler)
+        def filter = new YoutubeHttpContextFilter(Mock(YoutubeAccessTokenTracker), oauthHandler)
 
         def context = HttpClientContext.create()
-        context.setAttribute(Client.OAUTH_CLIENT_ATTRIBUTE, true)
+        context.setAttribute(OauthConstants.OAUTH_CLIENT_TYPE_CONTEXT_ATTRIBUTE, OauthClient.TV)
 
         def searchReq = new HttpPost(Client.SEARCH_URL)
         def playerReq = new HttpPost(Client.PLAYER_URL)
@@ -54,7 +57,7 @@ class YoutubeHttpContextFilterSpec extends Specification {
         when: "context closes"
         filter.onContextClose(context)
 
-        then: "OAUTH_CLIENT_ATTRIBUTE is removed"
-        context.getAttribute(Client.OAUTH_CLIENT_ATTRIBUTE) == null
+        then: "OAUTH_CLIENT_TYPE_CONTEXT_ATTRIBUTE is removed"
+        context.getAttribute(OauthConstants.OAUTH_CLIENT_TYPE_CONTEXT_ATTRIBUTE) == null
     }
 }

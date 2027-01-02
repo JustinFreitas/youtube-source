@@ -20,8 +20,8 @@ dependencyResolutionManagement {
             // Justin's HttpClient-5 lavaplayer fork, consumed via JitPack. Both the v1 and v2
             // catalog aliases point at the same fork so the shared `common` module compiles
             // against the HC5 `HttpContextFilter`/`HttpInterface` signatures (see ukulele/build.gradle.kts).
-            version("lavaplayer-v1", "v2.2.7_45")
-            version("lavaplayer-v2", "v2.2.7_45")
+            version("lavaplayer-v1", "v2.2.7_46")
+            version("lavaplayer-v2", "v2.2.7_46")
 
             library("lavaplayer-v1", "com.github.JustinFreitas.lavaplayer", "lavaplayer").versionRef("lavaplayer-v1")
             library("lavaplayer-v2", "com.github.JustinFreitas.lavaplayer", "lavaplayer").versionRef("lavaplayer-v2")
@@ -30,7 +30,7 @@ dependencyResolutionManagement {
             library("lavalink-server", "dev.arbjerg.lavalink", "Lavalink-Server").versionRef("lavalink")
             library("lavaplayer-ext-youtube-rotator", "com.github.JustinFreitas.lavaplayer", "lavaplayer-ext-youtube-rotator").versionRef("lavaplayer-v1")
 
-            // HttpClient 5, matching the lavaplayer fork's catalog (httpclient = 5.6.1).
+            // HttpClient 5, matching the lavaplayer fork's catalog (httpclient = 5.7).
             library("httpclient5", "org.apache.httpcomponents.client5", "httpclient5").version("5.7")
             library("httpcore5", "org.apache.httpcomponents.core5", "httpcore5").version("5.5.1")
 
@@ -43,7 +43,7 @@ dependencyResolutionManagement {
             library("spock-core", "org.spockframework", "spock-core").version("2.4-groovy-5.0")
             library("byte-buddy", "net.bytebuddy", "byte-buddy").version("1.18.18")
             library("byte-buddy-agent", "net.bytebuddy", "byte-buddy-agent").version("1.18.18")
-            library("objenesis", "org.objenesis", "objenesis").version("3.6")
+            library("objenesis", "org.objenesis", "objenesis").version("3.7")
 
             version("log4j", "2.26.1")
             library("log4j-core", "org.apache.logging.log4j", "log4j-core").versionRef("log4j")

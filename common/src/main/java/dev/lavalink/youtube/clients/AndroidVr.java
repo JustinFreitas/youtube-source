@@ -3,7 +3,7 @@ package dev.lavalink.youtube.clients;
 import com.sedmelluq.discord.lavaplayer.tools.JsonBrowser;
 import com.sedmelluq.discord.lavaplayer.tools.io.HttpInterface;
 import dev.lavalink.youtube.clients.ClientConfig.AndroidVersion;
-import dev.lavalink.youtube.http.OauthClient;
+import dev.lavalink.youtube.oauth.OauthClient;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,12 +33,6 @@ public class AndroidVr extends Android {
     @NotNull
     protected ClientConfig getBaseClientConfig(@NotNull HttpInterface httpInterface) {
         return BASE_CONFIG.copy();
-    }
-
-
-    @Override
-    public boolean supportsOAuth() {
-        return true;
     }
 
     @Override

@@ -14,9 +14,19 @@ import com.sedmelluq.discord.lavaplayer.track.AudioTrackInfo;
 import com.sedmelluq.discord.lavaplayer.track.DelegatedAudioTrack;
 import com.sedmelluq.discord.lavaplayer.track.playback.LocalAudioTrackExecutor;
 import dev.lavalink.youtube.*;
-import dev.lavalink.youtube.UrlTools.UrlInfo;
+import dev.lavalink.youtube.utils.UrlTools;
+import dev.lavalink.youtube.utils.UrlTools.UrlInfo;
 import dev.lavalink.youtube.cipher.ScriptExtractionException;
 import dev.lavalink.youtube.clients.skeleton.Client;
+import dev.lavalink.youtube.sabr.FormatId;
+import dev.lavalink.youtube.sabr.SabrClientInfo;
+import dev.lavalink.youtube.sabr.SabrStream;
+import dev.lavalink.youtube.exceptions.AllClientsFailedException;
+import dev.lavalink.youtube.exceptions.CannotBeLoaded;
+import dev.lavalink.youtube.exceptions.ClientException;
+import dev.lavalink.youtube.oauth.InjectedToken;
+import dev.lavalink.youtube.oauth.OauthClient;
+import dev.lavalink.youtube.oauth.OauthConstants;
 import dev.lavalink.youtube.track.format.StreamFormat;
 import dev.lavalink.youtube.track.format.TrackFormats;
 import org.jetbrains.annotations.NotNull;
@@ -29,6 +39,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -37,8 +48,7 @@ import java.util.Map;
 import static com.sedmelluq.discord.lavaplayer.container.Formats.MIME_AUDIO_WEBM;
 import static com.sedmelluq.discord.lavaplayer.tools.DataFormatTools.decodeUrlEncodedItems;
 import static com.sedmelluq.discord.lavaplayer.tools.Units.CONTENT_LENGTH_UNKNOWN;
-import static dev.lavalink.youtube.http.YoutubeOauth2Handler.OAUTH_INJECT_CONTEXT_ATTRIBUTE;
-import static dev.lavalink.youtube.http.YoutubeOauth2Handler.VR_OAUTH_INJECT_CONTEXT_ATTRIBUTE;
+import static dev.lavalink.youtube.oauth.OauthConstants.OAUTH_INJECT_CONTEXT_ATTRIBUTE;
 
 /**
  * Audio track that handles processing Youtube videos as audio tracks.
@@ -78,13 +88,21 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
 
         if (userData != null) {
           JsonBrowser jsonUserData = JsonBrowser.parse(userData.toString());
+          ArrayList<InjectedToken> tokens = new ArrayList<>();
 
+          // only one token may be set per track. maybe in future this can take a list of tokens.
+          // what i don't really want is multiple user data fields for each client, so maybe a format like...
+          // "tv=abcdef123456,vr=abcdef123456"
           if (!jsonUserData.get("oauth-token").isNull()) {
-            httpInterface.getContext().setAttribute(OAUTH_INJECT_CONTEXT_ATTRIBUTE, jsonUserData.get("oauth-token").text());
+            tokens.add(new InjectedToken(OauthClient.TV, jsonUserData.get("oauth-token").text()));
           }
 
           if (!jsonUserData.get("vr-oauth-token").isNull()) {
-            httpInterface.getContext().setAttribute(VR_OAUTH_INJECT_CONTEXT_ATTRIBUTE, jsonUserData.get("vr-oauth-token").text());
+            tokens.add(new InjectedToken(OauthClient.VR, jsonUserData.get("vr-oauth-token").text()));
+          }
+
+          if (!tokens.isEmpty()) {
+            httpInterface.getContext().setAttribute(OAUTH_INJECT_CONTEXT_ATTRIBUTE, tokens);
           }
         }
       } catch (IOException e) {
@@ -98,8 +116,7 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
           continue;
         }
 
-        httpInterface.getContext().setAttribute(Client.OAUTH_CLIENT_ATTRIBUTE, client.supportsOAuth());
-        httpInterface.getContext().setAttribute(Client.OAUTH_CLIENT_TYPE_ATTRIBUTE, client.getOauthClient());
+        httpInterface.getContext().setAttribute(OauthConstants.OAUTH_CLIENT_TYPE_CONTEXT_ATTRIBUTE, client.getOauthClient());
 
         try {
           processWithClient(localExecutor, httpInterface, client, 0);
@@ -123,7 +140,7 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
           }
           exceptions.add(new ClientException(e.getMessage(), client, e));
         } finally {
-          httpInterface.getContext().removeAttribute(Client.OAUTH_CLIENT_ATTRIBUTE);
+          httpInterface.getContext().removeAttribute(OauthConstants.OAUTH_CLIENT_TYPE_CONTEXT_ATTRIBUTE);
         }
       }
 
@@ -139,7 +156,20 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
                                  HttpInterface httpInterface,
                                  Client client,
                                  long streamPosition) throws CannotBeLoaded, Exception {
-    FormatWithUrl augmentedFormat = loadBestFormatWithUrl(httpInterface, client);
+    TrackFormats formats = client.loadFormats(sourceManager, httpInterface, getIdentifier());
+
+    if (formats == null) {
+      throw new FriendlyException("This video cannot be played", Severity.SUSPICIOUS, null);
+    }
+
+    StreamFormat format = formats.getBestFormat();
+
+    if (format.isSabr()) {
+      processSabr(localExecutor, httpInterface, client, formats, format);
+      return;
+    }
+
+    FormatWithUrl augmentedFormat = augmentFormatWithUrl(httpInterface, client, formats, format);
     log.debug("Starting track with URL from client {}: {}", client.getIdentifier(), augmentedFormat.signedUrl);
 
     String query = augmentedFormat.signedUrl.getRawQuery();
@@ -155,6 +185,80 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
     } catch (StreamExpiredException e) {
       processWithClient(localExecutor, httpInterface, client, e.lastStreamPosition);
     }
+  }
+
+  private void processSabr(LocalAudioTrackExecutor localExecutor,
+                           HttpInterface httpInterface,
+                           Client client,
+                           TrackFormats formats,
+                           StreamFormat format) throws Exception {
+    SabrClientInfo clientInfo = client.getSabrClientInfo(httpInterface);
+    String serverAbrStreamingUrl = formats.getServerAbrStreamingUrl();
+    String ustreamerConfig = formats.getVideoPlaybackUstreamerConfig();
+
+    if (clientInfo == null || serverAbrStreamingUrl == null || ustreamerConfig == null) {
+      throw new FriendlyException("This video cannot be played", Severity.COMMON,
+          new RuntimeException("Client " + client.getIdentifier() + " does not support SABR playback " +
+              "(missing client info, streaming URL or ustreamer config)"));
+    }
+
+    URI resolvedUrl = resolveSabrUrl(httpInterface, client, formats, format, serverAbrStreamingUrl);
+    byte[] ustreamerBytes = decodeBase64(ustreamerConfig);
+    byte[] poTokenBytes = client.getPoToken() != null ? decodeBase64(client.getPoToken()) : null;
+    FormatId formatId = new FormatId(format.getItag(), format.getLastModified(), format.getXtags());
+
+    log.debug("Starting SABR track from client {} (itag {}): {}", client.getIdentifier(), format.getItag(), resolvedUrl);
+
+    try (SabrStream stream = new SabrStream(httpInterface, resolvedUrl, ustreamerBytes, poTokenBytes,
+        clientInfo, formatId, format.isDrc(), format.getContentLength(), trackInfo.length)) {
+      Map<String, String> defaultTags = buildReplayGainTags(formats.getLoudnessDb(), format.isDrc());
+      if (format.getType().getMimeType().endsWith("/webm")) {
+        processDelegate(new MatroskaAudioTrack(trackInfo, stream, defaultTags), localExecutor);
+      } else {
+        processDelegate(new MpegAudioTrack(trackInfo, stream, defaultTags), localExecutor);
+      }
+    }
+  }
+
+  @NotNull
+  private URI resolveSabrUrl(HttpInterface httpInterface,
+                             Client client,
+                             TrackFormats formats,
+                             StreamFormat format,
+                             String serverAbrStreamingUrl) throws IOException, URISyntaxException {
+    if (!client.requirePlayerScript()) {
+      return new URI(serverAbrStreamingUrl);
+    }
+
+    UrlInfo urlInfo = UrlTools.getUrlInfo(serverAbrStreamingUrl, true);
+    String nParameter = urlInfo.parameters.get("n");
+
+    if (nParameter == null) {
+      return new URI(serverAbrStreamingUrl);
+    }
+
+    // Reuse the cipher manager's throttling ('n') transform by wrapping the ABR URL in a synthetic format.
+    StreamFormat synthetic = new StreamFormat(format.getType(), format.getItag(), 0, 0, 0,
+        serverAbrStreamingUrl, nParameter, null, "signature", true, false);
+    return sourceManager.getCipherManager().resolveFormatUrl(httpInterface, formats.getPlayerScriptUrl(), synthetic);
+  }
+
+  private static byte[] decodeBase64(@NotNull String input) {
+    // Normalise URL-safe base64 to standard base64 and pad, so both encodings are accepted.
+    String normalized = input.replace('-', '+').replace('_', '/');
+
+    switch (normalized.length() % 4) {
+      case 2:
+        normalized += "==";
+        break;
+      case 3:
+        normalized += "=";
+        break;
+      default:
+        break;
+    }
+
+    return Base64.getDecoder().decode(normalized);
   }
 
   private void processStatic(LocalAudioTrackExecutor localExecutor,
@@ -202,19 +306,13 @@ public class YoutubeAudioTrack extends DelegatedAudioTrack {
   }
 
   @NotNull
-  private FormatWithUrl loadBestFormatWithUrl(@NotNull HttpInterface httpInterface,
-                                              @NotNull Client client) throws CannotBeLoaded, Exception {
+  private FormatWithUrl augmentFormatWithUrl(@NotNull HttpInterface httpInterface,
+                                             @NotNull Client client,
+                                             @NotNull TrackFormats formats,
+                                             @NotNull StreamFormat format) throws CannotBeLoaded, Exception {
     if (!client.supportsFormatLoading()) {
       throw new RuntimeException(client.getIdentifier() + " does not support loading of formats!");
     }
-
-    TrackFormats formats = client.loadFormats(sourceManager, httpInterface, getIdentifier());
-
-    if (formats == null) {
-      throw new FriendlyException("This video cannot be played", Severity.SUSPICIOUS, null);
-    }
-
-    StreamFormat format = formats.getBestFormat();
 
     URI resolvedUrl = format.getUrl();
     if (client.requirePlayerScript()) {

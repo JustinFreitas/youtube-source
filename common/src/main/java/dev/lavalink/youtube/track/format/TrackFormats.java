@@ -6,26 +6,44 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.StringJoiner;
-import java.util.function.Predicate;
 
 import static com.sedmelluq.discord.lavaplayer.container.Formats.MIME_AUDIO_WEBM;
 
 public class TrackFormats {
     private final List<StreamFormat> formats;
     private final String playerScriptUrl;
+    private final String serverAbrStreamingUrl;
+    private final String videoPlaybackUstreamerConfig;
     @Nullable
     private final Float loudnessDb;
 
     public TrackFormats(@NotNull List<StreamFormat> formats,
                         @NotNull String playerScriptUrl) {
-        this(formats, playerScriptUrl, null);
+        this(formats, playerScriptUrl, null, null, null);
     }
 
     public TrackFormats(@NotNull List<StreamFormat> formats,
                         @NotNull String playerScriptUrl,
                         @Nullable Float loudnessDb) {
+        this(formats, playerScriptUrl, null, null, loudnessDb);
+    }
+
+    public TrackFormats(@NotNull List<StreamFormat> formats,
+                        @NotNull String playerScriptUrl,
+                        @Nullable String serverAbrStreamingUrl,
+                        @Nullable String videoPlaybackUstreamerConfig) {
+        this(formats, playerScriptUrl, serverAbrStreamingUrl, videoPlaybackUstreamerConfig, null);
+    }
+
+    public TrackFormats(@NotNull List<StreamFormat> formats,
+                        @NotNull String playerScriptUrl,
+                        @Nullable String serverAbrStreamingUrl,
+                        @Nullable String videoPlaybackUstreamerConfig,
+                        @Nullable Float loudnessDb) {
         this.formats = formats;
         this.playerScriptUrl = playerScriptUrl;
+        this.serverAbrStreamingUrl = serverAbrStreamingUrl;
+        this.videoPlaybackUstreamerConfig = videoPlaybackUstreamerConfig;
         this.loudnessDb = loudnessDb;
     }
 
@@ -37,6 +55,22 @@ public class TrackFormats {
     @NotNull
     public String getPlayerScriptUrl() {
         return playerScriptUrl;
+    }
+
+    /**
+     * @return The server ABR streaming URL used for SABR playback, or {@code null} if unavailable.
+     */
+    @Nullable
+    public String getServerAbrStreamingUrl() {
+        return serverAbrStreamingUrl;
+    }
+
+    /**
+     * @return The base64 videoPlaybackUstreamerConfig required for SABR requests, or {@code null}.
+     */
+    @Nullable
+    public String getVideoPlaybackUstreamerConfig() {
+        return videoPlaybackUstreamerConfig;
     }
 
     @Nullable
@@ -88,31 +122,30 @@ public class TrackFormats {
 
     @NotNull
     public StreamFormat getBestFormat() {
-        // Videos with auto-dubbed audio carry the original track alongside the dubs, and
-        // YouTube flags as default the track in the requester's language -- English when
-        // no language is sent -- so the default is often a dub. Prefer the original.
-        StreamFormat bestFormat = findBestFormat(StreamFormat::isOriginalAudioTrack);
+        // YouTube only flags the original track ("... original") when a video has auto-dubbed
+        // audio tracks. Videos without dubs have none flagged, so keep using the default track.
+        boolean hasOriginalAudioTrack = formats.stream().anyMatch(StreamFormat::isOriginalAudioTrack);
 
-        if (bestFormat == null) {
-            bestFormat = findBestFormat(StreamFormat::isDefaultAudioTrack);
+        StreamFormat bestFormat = null;
+
+        for (StreamFormat format : formats) {
+            if (hasOriginalAudioTrack) {
+                if (!format.isOriginalAudioTrack()) {
+                    continue;
+                }
+            } else if (!format.isDefaultAudioTrack()) {
+                continue;
+            }
+
+            if (isBetterFormat(format, bestFormat)) {
+                bestFormat = format;
+            }
         }
 
         if (bestFormat == null) {
             StringJoiner joiner = new StringJoiner(", ");
             formats.forEach(format -> joiner.add(format.getType().toString()));
             throw new RuntimeException("No supported audio streams available, available types: " + joiner);
-        }
-
-        return bestFormat;
-    }
-
-    private StreamFormat findBestFormat(Predicate<StreamFormat> filter) {
-        StreamFormat bestFormat = null;
-
-        for (StreamFormat format : formats) {
-            if (filter.test(format) && isBetterFormat(format, bestFormat)) {
-                bestFormat = format;
-            }
         }
 
         return bestFormat;

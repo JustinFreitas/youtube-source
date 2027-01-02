@@ -33,6 +33,13 @@ public class YoutubeAccessTokenTracker {
     this.httpInterfaceManager = httpInterfaceManager;
   }
 
+  public void updateVisitorId() throws IOException {
+    synchronized (tokenLock) {
+      visitorId = fetchVisitorId();
+      lastVisitorIdUpdate = System.currentTimeMillis();
+    }
+  }
+
   /**
    * Updates the visitor id if more than {@link #VISITOR_ID_REFRESH_INTERVAL} time has passed since last updated.
    */

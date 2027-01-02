@@ -2,7 +2,7 @@ package dev.lavalink.youtube.clients.skeleton
 
 import com.sedmelluq.discord.lavaplayer.tools.FriendlyException
 import com.sedmelluq.discord.lavaplayer.tools.JsonBrowser
-import dev.lavalink.youtube.CannotBeLoaded
+import dev.lavalink.youtube.exceptions.CannotBeLoaded
 import dev.lavalink.youtube.clients.Web
 import spock.lang.Specification
 import spock.lang.Unroll
